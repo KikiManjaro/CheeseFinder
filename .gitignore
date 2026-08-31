@@ -20,3 +20,7 @@ doc/api/
 *.js.deps
 *.js.map
 android/app/src/main/AndroidManifest.xml
+
+# macOS
+.DS_Store
+._*
