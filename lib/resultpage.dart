@@ -5,6 +5,7 @@ import 'package:badges/badges.dart';
 import 'package:cheezam/theme.dart';
 import 'package:cheezamapi/cheezamapi.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:image/image.dart' as img;
@@ -37,9 +38,9 @@ class _ResultPage extends State<ResultPage> with TickerProviderStateMixin {
   }
 
   @override
-  dispose() {
-    super.dispose();
+  void dispose() {
     _controller.dispose();
+    super.dispose();
   }
 
   _ResultPage(this.response);
@@ -79,6 +80,27 @@ class _ResultPage extends State<ResultPage> with TickerProviderStateMixin {
                         child: Text(
                           "Sorry there is no cheese here",
                           style: TextStyle(color: AppTheme.lightColor, fontSize: 24),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      const Center(
+                        child: Text(
+                          "Try a closer photo with good lighting",
+                          style: TextStyle(color: AppTheme.lightColor, fontSize: 14),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      Center(
+                        child: ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppTheme.mainColor,
+                            foregroundColor: AppTheme.lightColor,
+                          ),
+                          icon: const Icon(Icons.arrow_back),
+                          label: const Text('Try another photo'),
+                          onPressed: () => Navigator.of(context).pop(),
                         ),
                       ),
                     ],
@@ -310,7 +332,12 @@ class _ResultPage extends State<ResultPage> with TickerProviderStateMixin {
                             child: RichText(
                               text: TextSpan(
                                   recognizer: TapGestureRecognizer()
-                                    ..onTap = () => launch(rec.affiliatedURL!),
+                                    ..onTap = () async {
+                                      final uri = Uri.tryParse(rec.affiliatedURL!);
+                                      if (uri != null && await canLaunchUrl(uri)) {
+                                        await launchUrl(uri, mode: LaunchMode.externalApplication);
+                                      }
+                                    },
                                   children: <TextSpan>[
                                     const TextSpan(
                                         text: "Link: ",
@@ -324,7 +351,19 @@ class _ResultPage extends State<ResultPage> with TickerProviderStateMixin {
                                   ]),
                             ),
                           )
-                        : null),
+                        : null,
+                    trailing: rec.affiliatedURL != null
+                        ? IconButton(
+                            icon: const Icon(Icons.copy, color: AppTheme.lightColor, size: 18),
+                            tooltip: 'Copy link',
+                            onPressed: () {
+                              Clipboard.setData(ClipboardData(text: rec.affiliatedURL!));
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Link copied')) ,
+                              );
+                            },
+                          )
+                        : null,
               ],
             ),
           ),

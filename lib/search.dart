@@ -89,46 +89,65 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
                   AvatarGlow(
                     glowColor: AppTheme.mainColor,
                     endRadius: 200.0,
-                    // animate: vm.isRecognizing,
-                    child: GestureDetector(
-                      onTap: () async => searchCamera(),
-                      child: Material(
-                        shape: const CircleBorder(),
-                        elevation: 8,
-                        child: Container(
-                          padding: const EdgeInsets.only(
-                              right: 30, left: 30, top: 25, bottom: 35),
-                          height: 200,
-                          width: 200,
-                          decoration: const BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: AppTheme.mainColor),
-                          child: Container(
-                            alignment: Alignment.center,
-                            child: Image.asset(
-                              'assets/images/cheese.png',
-                              color: AppTheme.lightColor,
+                    child: Tooltip(
+                      message: 'Take a photo',
+                      child: Semantics(
+                        button: true,
+                        label: 'Take a photo to find cheese',
+                        child: GestureDetector(
+                          onTap: () async => searchCamera(),
+                          child: Material(
+                            shape: const CircleBorder(),
+                            elevation: 8,
+                            child: Container(
+                              padding: const EdgeInsets.only(
+                                  right: 30, left: 30, top: 25, bottom: 35),
+                              height: 200,
+                              width: 200,
+                              decoration: const BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: AppTheme.mainColor),
+                              child: Container(
+                                alignment: Alignment.center,
+                                child: Image.asset(
+                                  'assets/images/cheese.png',
+                                  color: AppTheme.lightColor,
+                                ),
+                              ),
                             ),
                           ),
                         ),
                       ),
                     ),
                   ),
-                  GestureDetector(
-                    onTap: () async => searchGallery(),
-                    child: Material(
-                      shape: const CircleBorder(),
-                      elevation: 8,
-                      child: Container(
-                        height: 50,
-                        width: 50,
-                        decoration: const BoxDecoration(
-                            shape: BoxShape.circle, color: AppTheme.mainColor),
-                        child: Container(
-                          alignment: Alignment.center,
-                          child: const Icon(
-                            Icons.file_copy,
-                            color: AppTheme.lightColor,
+                  const SizedBox(height: 16),
+                  const Text(
+                    'or',
+                    style: TextStyle(color: AppTheme.lightColor, fontSize: 14),
+                  ),
+                  const SizedBox(height: 16),
+                  Tooltip(
+                    message: 'Pick from gallery',
+                    child: Semantics(
+                      button: true,
+                      label: 'Pick image from gallery',
+                      child: GestureDetector(
+                        onTap: () async => searchGallery(),
+                        child: Material(
+                          shape: const CircleBorder(),
+                          elevation: 8,
+                          child: Container(
+                            height: 50,
+                            width: 50,
+                            decoration: const BoxDecoration(
+                                shape: BoxShape.circle, color: AppTheme.mainColor),
+                            child: Container(
+                              alignment: Alignment.center,
+                              child: const Icon(
+                                Icons.photo_library_rounded,
+                                color: AppTheme.lightColor,
+                              ),
+                            ),
                           ),
                         ),
                       ),
