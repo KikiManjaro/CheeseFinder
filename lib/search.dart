@@ -31,6 +31,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
   void initState() {
     super.initState();
     _controller = AnimationController(vsync: this);
+    initAds();
     //todo see to find a way to make it rotable
     SystemChrome.setPreferredOrientations(
         [DeviceOrientation.portraitUp, DeviceOrientation.portraitDown]);
@@ -53,20 +54,25 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
   }
 
   @override
-  dispose() {
-    super.dispose();
+  void dispose() {
+    _interstitialAd?.dispose();
+    _controller.dispose();
     SystemChrome.setPreferredOrientations([
       DeviceOrientation.landscapeRight,
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.portraitUp,
       DeviceOrientation.portraitDown,
     ]);
-    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
   }
 
   @override
   Widget build(BuildContext context) {
-    initAds();
     return SafeArea(
       child: Scaffold(
         backgroundColor: AppTheme.backgroundColor,
@@ -189,9 +195,10 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
       var compressedFile = await compressXFile(file);
       if (compressedFile != null) {
         Response response = await CheezamApi.cheeze(compressedFile);
+        if (!mounted) return;
         Navigator.push(context,
                 MaterialPageRoute(builder: (context) => ResultPage(response, compressedFile, _interstitialAd)))
-            .then((value) => setState(() => loading = false));
+            .then((value) { if (mounted) setState(() => loading = false); });
       }
     } else {
       setState(() => loading = false);
