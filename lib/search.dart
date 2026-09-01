@@ -31,9 +31,9 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
   void initState() {
     super.initState();
     _controller = AnimationController(vsync: this);
-    //todo see to find a way to make it rotable
     SystemChrome.setPreferredOrientations(
         [DeviceOrientation.portraitUp, DeviceOrientation.portraitDown]);
+    initAds();
   }
 
   void initAds() {
@@ -53,20 +53,20 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
   }
 
   @override
-  dispose() {
-    super.dispose();
+  void dispose() {
+    _interstitialAd?.dispose();
+    _controller.dispose();
     SystemChrome.setPreferredOrientations([
       DeviceOrientation.landscapeRight,
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.portraitUp,
       DeviceOrientation.portraitDown,
     ]);
-    _controller.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    initAds();
     return SafeArea(
       child: Scaffold(
         backgroundColor: AppTheme.backgroundColor,
@@ -181,32 +181,52 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
     }
   }
 
-  search(XFile? file) async {
-    if (file != null) {
-      setState(() {
-        loading = true;
-      });
-      var compressedFile = await compressXFile(file);
-      if (compressedFile != null) {
-        Response response = await CheezamApi.cheeze(compressedFile);
-        Navigator.push(context,
-                MaterialPageRoute(builder: (context) => ResultPage(response, compressedFile, _interstitialAd)))
-            .then((value) => setState(() => loading = false));
+  Future<void> search(XFile? file) async {
+    if (file == null) {
+      if (mounted) setState(() => loading = false);
+      return;
+    }
+    setState(() => loading = true);
+    try {
+      final compressedFile = await compressXFile(file);
+      if (compressedFile == null) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Failed to compress image. Please try another one.')),
+          );
+          setState(() => loading = false);
+        }
+        return;
       }
-    } else {
-      setState(() => loading = false);
+      final Response response = await CheezamApi.cheeze(compressedFile);
+      if (!mounted) return;
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (context) => ResultPage(response, compressedFile, _interstitialAd)),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Search failed: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => loading = false);
     }
   }
 
   Future<File?> compressXFile(XFile file) async {
-    Directory tempDir = await getTemporaryDirectory();
-    String tempPath =
-        tempDir.path + "/" + DateTime.now().millisecondsSinceEpoch.toString() + file.name;
-    var result = await FlutterImageCompress.compressAndGetFile(
-      file.path,
-      tempPath,
-      quality: 70, //Compress gradually
-    );
-    return result;
+    try {
+      final Directory tempDir = await getTemporaryDirectory();
+      final String tempPath = "${tempDir.path}/${DateTime.now().millisecondsSinceEpoch}_${file.name}";
+      return await FlutterImageCompress.compressAndGetFile(
+        file.path,
+        tempPath,
+        quality: 70,
+      );
+    } catch (e) {
+      debugPrint('compressXFile error: $e');
+      return null;
+    }
   }
 }

@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:badges/badges.dart';
+import 'package:badges/badges.dart' as badges;
 import 'package:cheezam/theme.dart';
 import 'package:cheezamapi/cheezamapi.dart';
 import 'package:flutter/gestures.dart';
@@ -37,9 +37,9 @@ class _ResultPage extends State<ResultPage> with TickerProviderStateMixin {
   }
 
   @override
-  dispose() {
-    super.dispose();
+  void dispose() {
     _controller.dispose();
+    super.dispose();
   }
 
   _ResultPage(this.response);
@@ -117,28 +117,14 @@ class _ResultPage extends State<ResultPage> with TickerProviderStateMixin {
       if (prediction != null) {
         if (prediction.humanname != null) {
           cheeses.add(
-            Badge(
-              toAnimate: false,
-              shape: BadgeShape.square,
-              borderRadius: BorderRadius.circular(8),
-              badgeColor: Colors.transparent,
-              padding: EdgeInsets.all(4),
-              badgeContent: Wrap(
-                children: [
-                  const Icon(
-                    Icons.assignment_rounded,
-                    size: 14,
-                    color: AppTheme.lightColor,
-                  ),
-                  Text(
-                    prediction.humanname!,
-                    style: const TextStyle(
-                      color: AppTheme.lightColor,
-                      fontSize: 10.0,
-                    ),
-                  ),
-                ],
+            Chip(
+              backgroundColor: AppTheme.mainColor.withOpacity(0.6),
+              avatar: const Icon(Icons.assignment_rounded, size: 14, color: AppTheme.lightColor),
+              label: Text(
+                prediction.humanname!,
+                style: const TextStyle(color: AppTheme.lightColor, fontSize: 11.0),
               ),
+              padding: const EdgeInsets.all(4),
             ),
           );
         }
@@ -166,6 +152,7 @@ class _ResultPage extends State<ResultPage> with TickerProviderStateMixin {
                 widget.image,
                 height: 300,
                 alignment: Alignment.topCenter,
+                errorBuilder: (_, __, ___) => const Icon(Icons.broken_image, size: 64, color: AppTheme.lightColor),
               ),
             ),
           ),
@@ -175,13 +162,20 @@ class _ResultPage extends State<ResultPage> with TickerProviderStateMixin {
     );
   }
 
-  List<int> getCroppedCheeseAsBytes(double x, double y, double w, double h) {
-    final image = img.decodeImage(widget.image.readAsBytesSync())!;
-    int rx = (image.width * x).round();
-    int ry = (image.height * y).round();
-    int rw = (image.width * w).round();
-    int rh = (image.height * h).round();
-    return img.encodePng(img.copyCrop(image, rx, ry, rw, rh));
+  List<int>? getCroppedCheeseAsBytes(double x, double y, double w, double h) {
+    try {
+      final bytes = widget.image.readAsBytesSync();
+      final image = img.decodeImage(bytes);
+      if (image == null) return null;
+      int rx = (image.width * x).round().clamp(0, image.width - 1);
+      int ry = (image.height * y).round().clamp(0, image.height - 1);
+      int rw = (image.width * w).round().clamp(1, image.width - rx);
+      int rh = (image.height * h).round().clamp(1, image.height - ry);
+      return img.encodePng(img.copyCrop(image, rx, ry, rw, rh));
+    } catch (e) {
+      debugPrint('crop error: $e');
+      return null;
+    }
   }
 
   List<Widget> _getFoundCheese(Response response) {
@@ -199,19 +193,19 @@ class _ResultPage extends State<ResultPage> with TickerProviderStateMixin {
               children: [
                 ListTile(
                   leading: prediction!.detection_box != null
-                      ? ClipRRect(
-                          borderRadius: BorderRadius.circular(10),
-                          child: Image.memory(
-                            Uint8List.fromList(
-                              getCroppedCheeseAsBytes(
-                                  prediction.detection_box![0],
-                                  prediction.detection_box![1],
-                                  prediction.detection_box![2],
-                                  prediction.detection_box![3]),
-                            ),
-                            height: 150,
-                          ),
-                        )
+                      ? Builder(builder: (context) {
+                          final cropped = getCroppedCheeseAsBytes(
+                              prediction.detection_box![0],
+                              prediction.detection_box![1],
+                              prediction.detection_box![2],
+                              prediction.detection_box![3]);
+                          if (cropped == null) return const Icon(Icons.image_not_supported, color: AppTheme.lightColor);
+                          return ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: Image.memory(Uint8List.fromList(cropped), height: 80, width: 80, fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => const Icon(Icons.broken_image, color: AppTheme.lightColor)),
+                          );
+                        })
                       : null,
                   title: prediction.humanname != null
                       ? RichText(
@@ -289,7 +283,8 @@ class _ResultPage extends State<ResultPage> with TickerProviderStateMixin {
                 ListTile(
                     leading: ClipRRect(
                       borderRadius: BorderRadius.circular(10),
-                      child: Image.network(rec.imgurl!, height: 150),
+                      child: Image.network(rec.imgurl!, height: 60, width: 60, fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => const Icon(Icons.broken_image, color: AppTheme.lightColor)),
                     ),
                     title: rec.name != null
                         ? RichText(
@@ -310,7 +305,10 @@ class _ResultPage extends State<ResultPage> with TickerProviderStateMixin {
                             child: RichText(
                               text: TextSpan(
                                   recognizer: TapGestureRecognizer()
-                                    ..onTap = () => launch(rec.affiliatedURL!),
+                                    ..onTap = () async {
+                                      final uri = Uri.parse(rec.affiliatedURL!);
+                                      if (await canLaunchUrl(uri)) await launchUrl(uri, mode: LaunchMode.externalApplication);
+                                    },
                                   children: <TextSpan>[
                                     const TextSpan(
                                         text: "Link: ",
